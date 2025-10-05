@@ -47,6 +47,15 @@ y = (j − 413.8) / 104.6
 
 # Creation of the navigation grid
 
+I tried various configurations until y reached one which I am happy about:
+ 
+<img width="287" height="309" alt="Screenshot from 2025-10-02 22-58-43" src="https://github.com/user-attachments/assets/f6fbca2c-2eea-44c4-8a75-f2e5f6086e8f" />
+
+<img width="287" height="309" alt="Screenshot from 2025-10-03 18-59-11" src="https://github.com/user-attachments/assets/e645449c-c964-46e7-a8a0-79f57e87ccb0" />
+
+<img width="285" height="292" alt="Screenshot from 2025-10-04 12-59-36" src="https://github.com/user-attachments/assets/2520bc7a-5ad8-4064-804c-242ddb863183" />
+
+
 # Path planning using the BSA (Backtracking Spiral Algorithm) coverage method
 
 # Reactive piloting to execute the planned route
