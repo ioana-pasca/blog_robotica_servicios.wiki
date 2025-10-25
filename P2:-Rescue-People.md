@@ -127,3 +127,9 @@ The Haar Cascade classifier provided reliable results once the ventral rotation 
 Below is a video showing the final execution:
 
 [![Final result video](https://img.youtube.com/vi/Dp-lSgtmWLc/0.jpg)](https://youtu.be/Dp-lSgtmWLc)
+
+This screenshot shows the final state of the program. Recording was not possible during execution because video capture consumes a large percentage of GPU resources, and with only a single GPU core available inside the Docker container, running both the simulation and recording simultaneously caused severe lag. For this reason, I present the final output as an image instead of a live recording.
+
+<div align="center">
+<img width="1313" height="494" alt="Screenshot from 2025-10-26 00-14-23" src="https://github.com/user-attachments/assets/515bea19-87b0-4629-8699-b043a18f0968" />
+</div>
