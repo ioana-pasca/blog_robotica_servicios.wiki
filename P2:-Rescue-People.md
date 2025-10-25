@@ -15,7 +15,8 @@ This project was developed on the [Unibotics](https://unibotics.org/) platform, 
 2. [Face detection](#face-detection)
 3. [Travel path](#travel-path)
 4. [Program flow](#program-flow)
-5. [Final results](#final-results)
+5. [Difficulties encountered](#difficulties-encountered)
+6. [Final results](#final-results)
 
 # GPS locations to drone
 
@@ -41,6 +42,8 @@ Here is a short video of the initial coordinate testing:
 For the detection stage, I used the **Haar Cascade** classifier from OpenCV, available at  
 `/resources/exercises/rescue_people/haarcascade_frontalface_default.xml`.  
 This detector was applied mainly on the **ventral camera**, as it provides a clear top-down view of the area below the drone.
+
+This part of the implementation required careful synchronization between movement and detection. Since image processing with Haar Cascades takes some time, I had to tune the control frequency (20 Hz) so the drone wouldn’t advance too quickly or skip frames while scanning. A small delay could easily make the drone move out of position before detection was completed.
 
 Each frame is converted to grayscale to improve speed and reduce noise before detection.  
 When a face is found, the current map position is logged only if two conditions are met:
@@ -98,6 +101,22 @@ Although the implementation uses a sequence of boolean flags rather than a forma
 Each iteration of the control loop continuously manages several key tasks. First, it updates the drone’s current position and sends new motion commands through HAL, either following the spiral trajectory or the return path to the base, depending on the current mission phase. At the same time, ventral camera is processed to detect faces in real time, applying the Haar Cascade classifier on each frame. Whenever a valid detection occurs, the corresponding position is logged and displayed on the interface. Finally, all visual feedback is rendered through WebGUI, showing both the frontal and ventral camera views side by side. This integrated loop ensures that motion control, perception, and visualization remain synchronized throughout the mission, allowing smooth operation and reliable detection even in dynamic situations.
 
 The control loop runs at 20 Hz, providing a good balance between smooth movement, detection accuracy, and visualization refresh rate.
+
+# Difficulties encountered
+
+During the development of this practice, several technical and logical challenges had to be solved:
+
+- **State transitions:**  
+  Managing the mission flow through flags like SEE_FACES and RETURN_HOME sometimes caused overlapping transitions, leading to issues such as the drone not landing properly after the last detection. This was fixed by adding clear transition conditions and control flags (for example, landedOnce).
+
+- **Duplicate detections:**  
+  Avoiding repeated detections of the same person required checking the minimum distance between stored coordinates in UTM space. The distance threshold had to be tuned carefully to avoid false positives without losing valid detections.
+
+- **Camera rotation control:**  
+  Achieving a smooth ventral camera rotation required balancing the step angle and timing. Too fast, and the rotation became unstable; too slow, and detection coverage decreased. Finding a proper ratio between ANGLE_STEP_DEG and ROTATE_EVERY_TICKS was essential.
+
+- **Performance limitations:**  
+  Running the simulation in Docker with only one GPU significantly reduced frame rate. This made testing slower and forced me to optimize both detection frequency and visualization updates to maintain acceptable responsiveness.
 
 # Final results
 
