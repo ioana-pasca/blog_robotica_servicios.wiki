@@ -3,3 +3,4 @@ Welcome to the robotica servicios wiki!
 
 * [P1: Localized Vacuum Cleaner](https://github.com/ioana-pasca/blog_robotica_servicios/wiki/P1:-Localized-Vacuum-Cleaner)
 * [P2: Rescue People](https://github.com/ioana-pasca/blog_robotica_servicios/wiki/P2:-Rescue-People)
+* [P3: Autoparking](https://github.com/ioana-pasca/blog_robotica_servicios/wiki/P3:-Autoparking)
