@@ -41,6 +41,8 @@ While I am scanning for a slot, the car needs to stay parallel to the row of car
 
 At the beginning I chose the wrong indices for the slices and the controller did the opposite of what I expected. I printed a few frames of the laser array and re-mapped the sectors until the sign of the error made sense. After that, the car tracked the lane in a calm way and the detector had clean data to work with.
 
+[adjusting_parallel_alignment_.webm](https://github.com/user-attachments/assets/332d5338-a219-4c83-9078-445f1c874a9c)
+
 # Parking maneuver planning
 
 Once a valid gap is confirmed I switch to the parking sequence. I keep it simple and deterministic: first a short forward advance to place the rear axle where it needs to be for the reverse arc, then a strong reverse with steering to enter the slot, then a brief straight reverse to go deeper, a second reverse arc with the opposite steering to align parallel to the curb, and finally a small forward move to center and finish.
