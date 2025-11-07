@@ -95,6 +95,6 @@ The following video shows the car performing the final parking:
 
 [![Final result video](https://img.youtube.com/vi/k7WkCdcd3YI/0.jpg)](https://youtu.be/k7WkCdcd3YI)
 
-And in this one the car performs parking with two parking slots avalible:
+And in this one the car performs parking with a lot of space available:
 
 [![Example parking video](https://img.youtube.com/vi/0WPkCpmZk6s/0.jpg)](https://youtu.be/0WPkCpmZk6s)
