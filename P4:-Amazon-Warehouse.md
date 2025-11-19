@@ -11,15 +11,12 @@ This project was developed on the [Unibotics](https://unibotics.org/) platform, 
 </div>
 
 # Index
-1. [Warehouse environment and objectives](#warehouse-environment-and-objectives)  
-2. [Localization and path planning](#localization-and-path-planning)  
-3. [Reactive obstacle avoidance](#reactive-obstacle-avoidance)  
-4. [Pick-up and delivery logic](#pick-up-and-delivery-logic)  
-5. [Program flow](#program-flow)  
-6. [Difficulties encountered](#difficulties-encountered)  
-7. [Final results](#final-results)
-
-# Warehouse environment and objectives
+1. [Localization and path planning](#localization-and-path-planning)  
+2. [Reactive obstacle avoidance](#reactive-obstacle-avoidance)  
+3. [Pick-up and delivery logic](#pick-up-and-delivery-logic)  
+4. [Program flow](#program-flow)  
+5. [Difficulties encountered](#difficulties-encountered)  
+6. [Final results](#final-results)
 
 # Localization and path planning
 
