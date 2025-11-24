@@ -24,29 +24,23 @@ This project was developed on the [Unibotics](https://unibotics.org/) platform, 
 
 # Map registration
 
-The first and most important step of the practice is getting the map calibration right. Without a correct transformation between world coordinates and image pixels, nothing else works — paths are shifted, obstacles are checked in the wrong place, and the robot ends up “planning through walls”.
+The first and most important step of the practice is getting the map calibration right. Without a correct transformation between world coordinates and image pixels, nothing else works. Paths are shifted, obstacles are checked in the wrong place, and the robot ends up “planning through walls”.
 
 Because of this, I spent a lot of time trying different approaches to compute the transformation. I actually attempted a more sophisticated method at first (using two-point scaling per axis and trying to infer rotation), but after several failures and inconsistent mappings I decided to fall back to the method used in Practice 1. That method is simple but extremely reliable: measure four reference points (one per corner), fit two linear equations, and use them consistently for all conversions.
 
-In this practice, this calibration is used constantly: to draw the robot on the map, to translate OMPL states into pixels for collision checking, and to paint the planned path in the WebGUI. One detail that mattered here is that the warehouse map axes are not aligned in the “intuitive” way, so the horizontal pixel coordinate depends on one world axis and the vertical pixel coordinate depends on the other. Once I accepted that and stopped trying to force a symmetric mapping, the robot localization finally matched the map perfectly.
+In this practice, this calibration is used constantly. One detail that mattered here is that the warehouse map axes are not aligned in the “intuitive” way, so the horizontal pixel coordinate depends on one world axis and the vertical pixel coordinate depends on the other. Once I accepted that and stopped trying to force a symmetric mapping, the robot localization finally matched the map perfectly.
 
 To ensure correctness, I repeated the calibration several times, manually comparing pairs of reference points and adjusting the constants until the robot’s position matched perfectly with its expected pixel location on the map. When the calibration was right, the robot footprint stayed inside the free corridors on the map even while turning near shelves, which was the best sanity check.
-
----
 
 # Path planning with OMPL
 
 Once the coordinate transformation works, the next step is path planning. For this practice I used the OMPL library, which is already integrated in Unibotics. The planner runs on a 2D state space (x, y). Even if the robot has orientation, I found it cleaner to let OMPL generate a geometric path and handle heading in the controller.
 
-The map is loaded as an image and converted to a grayscale occupancy representation. With a simple threshold, darker pixels become obstacles (shelves) while lighter pixels are free space. That binary obstacle mask is then expanded with a dilation step. I did this because the raw map is a bit optimistic: if you plan right on the obstacle boundary, the real robot width makes you collide in narrow aisles. Inflating the shelves gives a safety margin so OMPL naturally plans through the middle of corridors.
+The map is loaded as an image and converted to a grayscale occupancy representation. With a simple threshold, darker pixels become obstacles (shelves) while lighter pixels are free space. That binary obstacle mask is then expanded with a dilation step. I did this because the raw map is a bit optimistic. If you plan right on the obstacle boundary, the real robot width makes you collide in narrow aisles. Inflating the shelves gives a safety margin so OMPL naturally plans through the middle of corridors.
 
 A nice detail of the final solution is that I use two different inflation maps: one normal inflation for the trip toward the shelf, and a bigger inflation for the return. This is because once the robot lifts the shelf, its effective size increases and it needs more clearance to avoid clipping corners. With that change, the return path stopped grazing shelves and became much more realistic.
 
 After OMPL finds a solution, I simplify and smooth the path to remove jagged zig-zags, then interpolate it into a dense list of waypoints. The interpolation is important because the controller follows the path with a lookahead strategy, so having enough intermediate points avoids sharp heading jumps.
-
-Every time a new path is generated (to the shelf or back to the drop zone) it is sent to WebGUI for visualization. When everything is set correctly, the path clearly follows aisles and never enters shelf areas, and the difference between normal and carrying inflation is visible because the return path tends to be slightly more centered in wide corridors.
-
----
 
 # Reactive control and navigation
 
@@ -59,8 +53,6 @@ Angular velocity is controlled with a proportional + derivative term on the head
 When the robot is carrying the shelf, I reduce maximum linear velocity but keep the same steering logic. The return feels calmer and safer, and with the inflated map it avoids any close passes.
 
 Between the two trips there is also a small alignment phase: once the robot reaches the shelf, it turns to face the drop zone direction before lifting. This makes the return start cleaner and avoids the robot needing a harsh turn immediately after picking up the shelf.
-
----
 
 # Program flow
 
@@ -86,8 +78,6 @@ The robot follows the return path with the same controller but reduced max speed
 
 Throughout the full loop, the map is repainted every iteration, showing inflated obstacles when relevant and drawing the active path in pixels. This continuous visualization helped a lot to debug both calibration and controller behavior.
 
----
-
 # Difficulties encountered
 
 This practice was not as straightforward as it looked, and several issues slowed down the development:
@@ -106,8 +96,6 @@ At first I had goal tolerances that were too strict, so the robot occasionally h
 
 ### Visualization not matching pose  
 Before final calibration, the robot appeared shifted on the map, which made debug impossible because the drawn position disagreed with the simulator. After recalibrating, the visual pose and real pose matched and the rest of the pipeline became much easier to tune.
-
----
 
 # Final results
 
