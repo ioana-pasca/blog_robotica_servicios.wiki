@@ -1,4 +1,4 @@
-In [this](https://jderobot.github.io/RoboticsAcademy/exercises/ComputerVision/marker_visual_loc) exercise of the Mobile Robotics course, the main goal is to estimate the robot pose (x, y, yaw) in a known 2D environment using visual landmarks. The world contains several AprilTags placed at known positions and orientations, and the robot has a monocular camera plus odometry and a laser scanner.
+In [this](https://jderobot.github.io/RoboticsAcademy/exercises/ComputerVision/marker_visual_loc) exercise of the Mobile Robotics course, the main goal is to estimate the robot pose (x, y, yaw) in a known 2D environment using visual landmarks. The world contains several AprilTags placed at known positions and orientations, and the robot has a monocular camera plus odometry and a laser scanner. When a tag is visible, the pose is computed with a Perspective-n-Point (PnP) method; when no tag is visible, the pose is propagated using only odometry increments, as requested in the assignment.
 
 <div align="center">
 <img width="1000" height="750" alt="image" src="https://github.com/user-attachments/assets/78ae796a-616e-4e74-85fe-6c36f56ff413" />
@@ -14,7 +14,7 @@ This project was developed on the Unibotics platform, which provides the simulat
 1. [AprilTag detection pipeline](#apriltag-detection-pipeline)  
 2. [Camera model and pose estimation with PnP](#camera-model-and-pose-estimation-with-pnp)  
 3. [From tag pose to robot pose in the world](#from-tag-pose-to-robot-pose-in-the-world)  
-4. [Filtering and multi-tag fusion](#filtering-and-multi-tag-fusion)  
+4. [Visual pose selection and odometry integration](#visual-pose-selection-and-odometry-integration)  
 5. [Program flow](#program-flow)  
 6. [Navigation strategy for exploration](#navigation-strategy-for-exploration)  
 7. [Difficulties encountered](#difficulties-encountered)  
@@ -24,62 +24,62 @@ This project was developed on the Unibotics platform, which provides the simulat
 
 The first step is detecting AprilTags in the camera image. I use the pyapriltags detector configured for the tag36h11 family, which is the one used in the exercise. At every iteration, I read the RGB image from the camera, convert it to grayscale, and run the detector.
 
-For each detected tag, the detector returns the id and the 2D pixel coordinates of its four corners. I only keep detections that exist in the provided YAML map file, because every tag I use must have a known pose in the world. Anything that is detected but not present in the YAML is ignored, so it cannot introduce wrong corrections.
+For each detected tag, the detector returns the id and the 2D pixel coordinates of its four corners. I only keep detections that exist in the provided YAML map file, because every tag I use must have a known pose in the world. Any detection that is not present in the YAML is discarded, so it cannot introduce wrong corrections.
 
-For debugging (and because it helps a lot when tuning), I draw a green rectangle around each detection by connecting the corners. This saved me time because I could quickly see if it was detecting tags too far away or if the corners were unstable.
+For debugging, I draw a green rectangle around each detected tag by connecting the four corners. This makes it easy to check that the tag is being detected at the right place and that the corner ordering is stable.
 
 # Camera model and pose estimation with PnP
 
-Once I have the tag corners in the image, I estimate the pose of the tag relative to the camera. I do this using a simple pinhole camera model and OpenCV solvePnP.
+Once I have the tag corners in the image, I estimate the pose of the tag relative to the camera using a simple pinhole camera model and OpenCV’s solvePnP. The camera intrinsics are approximated from the image size: the principal point is assumed to be the center of the image, distortion is ignored, and the focal length is approximated using the image width.
 
-The camera intrinsics are approximated from the image size. The principal point is assumed to be the center of the image, distortion is ignored, and the focal length is approximated using the image width. It is not a perfect calibration, but in this exercise it works well enough as long as the tag is not extremely far away or seen at a very sharp angle.
+For the 3D model of the tag, I use the real tag size and define the four corners as a square on the plane z = 0. With these 3D corner coordinates and the 2D detected corners, solvePnP returns a rotation vector and a translation vector that describe the transform from the tag frame to the camera frame.
 
-For the 3D model of the tag, I use the real tag size and define the four corners as a square on the plane z = 0. With the 3D corners and the detected 2D corners, solvePnP returns a rotation vector and a translation vector, which represent the pose of the tag with respect to the camera.
+Although this calibration is approximate, it is accurate enough for this exercise as long as the tags are not extremely far or seen at very extreme angles.
 
 # From tag pose to robot pose in the world
 
-solvePnP gives the tag pose in the camera frame, but the final goal is the robot pose in the world. So the next step is applying the transformations in the right order.
+solvePnP provides the pose of the tag in the camera frame, but the final goal is the pose of the robot in the world frame. To achieve this, I first convert the rotation vector into a rotation matrix and then invert the camera–tag transform to obtain the tag–camera transform (transpose for the rotation and the corresponding translation).
 
-First, I convert the rotation vector into a rotation matrix. Then I invert the camera-to-tag transform to get tag-to-camera (transpose for rotation and the translated vector accordingly). From that, I extract the robot position relative to the tag from the translation components and also compute a relative yaw from the rotation matrix.
+From the inverted transform I extract the robot position relative to the tag and a relative yaw, taking into account the axis conventions of the simulator. This step is delicate because OpenCV uses a camera-centric coordinate system that does not match directly the 2D robot frame, so it is important to map forward and lateral directions correctly.
 
-This part was the easiest place to make mistakes, because OpenCV uses camera axes that do not match the typical 2D robot axes directly, and the simulator also has its own conventions. After checking the signs and axes, I map the translation so forward and lateral directions match the robot frame in the simulator. Finally, I combine the relative pose with the known tag pose from the YAML file to obtain the absolute robot pose in world coordinates.
+Finally, I combine the relative pose (robot with respect to the tag) with the known tag pose from the YAML map. The tag pose is given as [X, Y, Z, Yaw], so composing both transforms yields the absolute robot pose (x, y, yaw) in world coordinates.
 
-# Filtering and multi-tag fusion
+# Visual pose selection and odometry integration
 
-In many situations, more than one tag is visible at the same time. Instead of using only one, I compute one pose estimate per tag and then fuse them into a single visual estimate.
+At each iteration, the system may see zero, one, or several tags. For every visible tag that is in the map, I compute a candidate robot pose and also the distance from the robot to that tag. Instead of averaging multiple tags or fusing them with weights, I follow the guideline of the assignment: when more than one tag is visible, I **select the closest one** and use only that tag to update the pose.
 
-Each estimate gets a weight. In my case the weight depends mainly on distance (closer is better) and on how well the tag is facing the camera (a tag seen too sideways usually gives a noisier pose). With those weights, I compute a weighted average for x and y.
+The selected pose becomes the current visual estimate of (x, y, yaw). When at least one tag is visible, the estimated pose is directly set to this visual pose obtained via PnP. There is no complex filter or gain scheduling; the visual pose is considered the main source of absolute position whenever a tag is in sight, and the odometry does not “drag” the pose when vision is available.
 
-For yaw, I do not average angles directly because that can jump near -pi/pi. Instead, I average the sine and cosine of yaw and then rebuild the angle with atan2. This avoids yaw jumps and keeps orientation smooth.
-
-After fusing multiple tags, I apply a low-pass filter to reduce small frame-to-frame noise. Then I merge the filtered visual estimate with the running odometry estimate. If the confidence is high, vision corrects strongly. If it is medium, vision corrects gently. If it is low, I mostly keep odometry until a better detection appears. This way the robot quickly snaps back to a correct pose when a good tag is visible, but it does not jitter when detections are weak.
+When no tag is visible, the system cannot correct the pose with vision, so it propagates the pose using only odometry **increments**. I never rely on the absolute odometry pose; instead, I store the last odometry reading and integrate the delta (Δx, Δy, Δyaw) from that reading to the current one, adding it to the running estimate. This matches the requirement that odometry should only be used to measure increments, not as an absolute position sensor.
 
 # Program flow
 
-The program runs in a fixed-frequency loop. Each cycle starts by reading the camera image and updating the internal pose estimate using only odometry increments. I do not trust the absolute odometry pose directly, I only integrate the change from the previous step, so it behaves like dead-reckoning that can be corrected by vision.
+The program runs in a fixed-frequency loop. Each cycle starts by acquiring the camera image and integrating the odometry increment to update the internal pose estimate. This is equivalent to dead-reckoning between visual corrections.
 
-After that, I run AprilTag detection and pose estimation. If there are valid detections, I compute one pose per tag, fuse them, filter them, and then correct the running pose depending on the confidence.
+Then, AprilTag detection is executed on the grayscale image, and each valid tag is converted into a candidate robot pose in the world. If there are candidates, the closest tag is selected and its pose is used as the new estimated pose. If there are no tags, the pose remains purely odometry-based until a tag becomes visible again.
 
-At the same time, the robot moves using a simple exploration behavior so it keeps seeing different tags. Finally, the estimated pose is sent to WebGUI and the camera image is displayed with the green rectangles around tags, so it is easy to see when the system is using vision and when it is relying mostly on odometry.
+In parallel, the robot executes a simple exploration behavior based on the laser scanner. At the end of each cycle, the estimated pose is sent to WebGUI, and the camera image is shown with the green rectangles around detected tags, which makes it easy to see when the system is using visual localization.
 
 # Navigation strategy for exploration
 
-For navigation I used a simple bump and go behavior. The robot moves forward until the laser detects a wall close in front, then it rotates in place and continues forward again. The goal here is not planning, it is making the robot move around and see tags often.
+For exploration, I use a simple bump-and-go strategy driven by the laser sensor. The robot moves forward at a constant linear speed, and when the laser detects an obstacle closer than a given threshold in the frontal sector, it stops and rotates in place.
 
-To keep it easy to debug, the turns are not random. The robot uses a fixed list of turn angles, and each time it detects a wall it applies the next angle in the list. The rotation is measured using odometry yaw integration, so the robot turns the intended amount and then goes forward again. This makes the behavior repeatable, which helped a lot when I was fixing frame issues and tuning the fusion.
+The rotation is not random: the robot follows a small deterministic list of turn angles in degrees, for example [-90, -145], and each time an obstacle is detected it applies the next turn in the sequence. The actual rotation is measured using odometry yaw differences, so the robot rotates the intended amount and then continues moving forward.
+
+This behavior is not meant to be optimal path planning, but rather a reliable way to make the robot roam around the environment and repeatedly visit regions where different tags are visible.
 
 # Difficulties encountered
 
-The biggest difficulty was getting the coordinate frames right. Small sign mistakes or swapping axes in the transformation chain can produce an estimate that looks correct for a moment but then moves in the wrong direction or rotates with the wrong sign. I had to check carefully the relation between the OpenCV camera frame, the robot frame, and the world frame from the YAML tags.
+The most delicate part of the implementation was handling coordinate frames correctly. Combining the camera frame used by OpenCV, the tag frame, the robot frame, and the world frame described in the YAML map can easily lead to sign errors or axis swaps. A small mistake here can produce a pose that looks reasonable at some positions but diverges in the wrong direction as the robot moves.
 
-Yaw handling was also tricky. When I first tried to average yaw directly, I got jumps near the wrap-around boundary. Using sine and cosine averaging fixed that and made the fused yaw stable.
+Another challenge was deciding how to combine vision and odometry in a way that matched the assignment. Using odometry only for increments, and selecting the closest tag when multiple are visible, leads to a simple and robust behavior: the pose snaps to the tag-based estimate when tags are visible and drifts slowly following odometry when they are not.
 
-Another thing that took time was choosing how much to trust vision versus odometry. If I correct too hard with low confidence, the pose jitters. If I correct too softly, odometry drift stays for too long. Using confidence thresholds and different fusion weights made the behavior much more stable.
-
-Finally, the camera intrinsics are approximate. The method still works, but the pose gets worse when the tag is far away or seen at a strong angle, which is why weighting by distance and viewing direction helps.
+Finally, tuning the exploration behavior required experimenting with obstacle distance thresholds and turn angles so that the robot does not get stuck and effectively visits different parts of the environment where tags are placed.
 
 # Final results
 
-With the final implementation, the robot localizes itself almost instantly whenever it sees an AprilTag, and the estimate stays stable and smooth thanks to filtering and confidence-based fusion. When the robot does not see tags, the estimate continues using odometry increments and drifts slowly, but once a tag appears again the pose is corrected back to the right place. Using repeatable exploration made it much easier to debug and tune everything.
+With the final implementation, the robot localizes itself quickly whenever an AprilTag enters the camera field of view. The estimated pose aligns with the tag-based PnP solution, and the trajectory remains coherent thanks to odometry increments between tag observations.
+
+When the robot does not see any tag, the pose drifts slowly due to odometry, but as soon as a tag becomes visible again, the estimate is corrected back to the right position. The deterministic bump-and-go exploration makes it easy to reproduce runs, debug the localization pipeline, and verify that the system behaves as expected.
 
 [![Final result video](https://img.youtube.com/vi/QrKQ5tudMqY/0.jpg)](https://youtu.be/QrKQ5tudMqY)
