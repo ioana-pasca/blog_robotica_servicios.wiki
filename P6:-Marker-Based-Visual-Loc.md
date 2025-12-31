@@ -82,4 +82,4 @@ Finally, the camera intrinsics are approximate. The method still works, but the 
 
 With the final implementation, the robot localizes itself almost instantly whenever it sees an AprilTag, and the estimate stays stable and smooth thanks to filtering and confidence-based fusion. When the robot does not see tags, the estimate continues using odometry increments and drifts slowly, but once a tag appears again the pose is corrected back to the right place. Using repeatable exploration made it much easier to debug and tune everything.
 
-[video]
+[![Final result video](https://img.youtube.com/vi/QrKQ5tudMqY/0.jpg)](https://youtu.be/QrKQ5tudMqY)
